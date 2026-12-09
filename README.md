@@ -192,7 +192,3 @@ Want to add native **Windows** or **macOS** support, or improve the web UI? Chec
 ## Support the Project
 
 If you find `remote-web-utilities` useful, please consider giving the repository a ⭐ [**star on GitHub**](https://github.com/DibyajyotiBiswal57/remote-web-utilities) to help others discover it!
-
-## Star History
-
-[![Star History](star-history.svg)](https://www.star-history.com/#DibyajyotiBiswal57/remote-web-utilities&Date)
