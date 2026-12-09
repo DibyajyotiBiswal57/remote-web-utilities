@@ -1,6 +1,6 @@
-# Browser Touchpad, Shortcut Deck & Numpad
+# Browser Touchpad, Keyboard, Shortcut Deck & Numpad
 
-Turn any phone, tablet, or mobile browser (Android, iPhone, iPad, etc.) into a low-latency wireless touchpad, macro shortcut deck, numpad, and live system monitor for your computer—with **no mobile app required**.
+Turn any phone, tablet, or mobile browser (Android, iPhone, iPad, etc.) into a low-latency wireless touchpad, text keyboard, macro shortcut deck, numpad, and live system monitor for your computer—with **no mobile app required**.
 
 Built as a self-contained Python server using the standard library `ThreadingHTTPServer` and Linux kernel `uinput` via `python-evdev`, so it works seamlessly across **X11 and Wayland** compositors (Hyprland, Sway, GNOME, KDE, etc.) on Arch, Debian, Ubuntu, Fedora, and other Linux distributions.
 
@@ -22,10 +22,11 @@ Built as a self-contained Python server using the standard library `ThreadingHTT
   * **2-finger tap**: Right-click
   * **2-finger horizontal swipe**: Browser/system Back and Forward (`BTN_SIDE` / `BTN_EXTRA`)
   * **Edge guard zones & Wake Lock**: Prevents accidental gestures near screen edges and keeps your phone or tablet screen awake
-* **Shortcut Deck & Numpad (`/deck`)**
-  * Responsive portrait and landscape layout for any screen size
-  * Quick macro keys: Back, Forward, `Alt+Tab`, Copy (`Ctrl+C`), Paste (`Ctrl+V`), Undo (`Ctrl+Z`), Play/Pause, Volume Down/Up
-  * Full Numpad with press-and-hold auto-repeat for digits, operators, and Backspace
+* **Keyboard, Shortcut Deck & Numpad (`/deck`)**
+  * **Keyboard Text Input**: Type text on your mobile keyboard (up to 256 characters per send) and submit with **Send** or **Enter**, plus quick **⌫** (`BACKSPACE`) and **↵** (`ENTER`) keys
+  * **Responsive Layout**: Adapts to both portrait and landscape orientations
+  * **Quick Macros**: Back, Forward, `Alt+Tab`, Copy (`Ctrl+C`), Paste (`Ctrl+V`), Undo (`Ctrl+Z`), Play/Pause, Volume Down/Up
+  * **Full Numpad**: Press-and-hold auto-repeat for digits, operators, and Backspace
 * **Live System Telemetry**
   * Real-time clock/date and lightweight background polling (`/stats`) for **CPU %**, **RAM %**, and **CPU Temperature (°C)**
 * **Zero Mobile Dependencies**
@@ -94,8 +95,8 @@ chmod +x phone_touchpad.py
 The terminal will print your local URL (for example):
 
 ```text
-Open on iPhone Safari: http://192.168.0.9:8123
-Deck & Numpad route: /deck
+Open in mobile browser: http://192.168.0.9:8123
+Keyboard, Deck & Numpad route: /deck
 ```
 
 *(Open that printed URL in any mobile browser on Android, iOS, or iPadOS.)*
@@ -144,7 +145,7 @@ mkdir -p ~/.config/systemd/user
 
 cat << 'EOF' > ~/.config/systemd/user/phone-touchpad.service
 [Unit]
-Description=Browser Touchpad, Deck & Numpad Server
+Description=Browser Touchpad, Keyboard, Deck & Numpad Server
 After=network-online.target
 Wants=network-online.target
 
@@ -196,7 +197,7 @@ journalctl --user -u phone-touchpad.service -f
 
 ## Contributing (Windows & macOS Ports)
 
-Want to add host support for **Windows** or **macOS** or improve the UI? Check out [`CONTRIBUTING.md`](CONTRIBUTING.md) for the architecture breakdown, `/ev` event protocol spec, `/stats` telemetry format, and PR checklist.
+Want to add host support for **Windows** or **macOS** or improve the UI? Check out [`CONTRIBUTING.md`](CONTRIBUTING.md) for the architecture breakdown, `/ev` event protocol spec (including `type` text events), `/stats` telemetry format, and PR checklist.
 
 ## Security Note
 
