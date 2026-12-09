@@ -75,7 +75,7 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 
 1. Clone the repository and start the server:
    ```bash
-   git clone https://github.com/<your-username>/remote-web-utilities.git
+   git clone https://github.com/DibyajyotiBiswal57/remote-web-utilities.git
    cd remote-web-utilities
    python3 phone_touchpad.py
    ```
@@ -186,3 +186,19 @@ If you run a host firewall (`ufw`, `firewalld`, etc.), allow inbound TCP traffic
 ## Contributing
 
 Want to add native **Windows** or **macOS** support, or improve the web UI? Check out [`CONTRIBUTING.md`](CONTRIBUTING.md) for the `/ev`, `/stats`, `/clipboard`, and `/upload` protocol contracts and platform implementation guidelines.
+
+---
+
+## Support the Project
+
+If you find `remote-web-utilities` useful, please consider giving the repository a ⭐ [**star on GitHub**](https://github.com/DibyajyotiBiswal57/remote-web-utilities) to help others discover it!
+
+### Star History
+
+<a href="https://www.star-history.com/#DibyajyotiBiswal57/remote-web-utilities&Date">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=DibyajyotiBiswal57/remote-web-utilities&type=Date&theme=dark" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=DibyajyotiBiswal57/remote-web-utilities&type=Date" />
+   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=DibyajyotiBiswal57/remote-web-utilities&type=Date" />
+ </picture>
+</a>
