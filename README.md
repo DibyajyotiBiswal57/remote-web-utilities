@@ -1,8 +1,17 @@
-# Linux Browser Touchpad, Shortcut Deck & Numpad
+# Browser Touchpad, Shortcut Deck & Numpad
 
-Turn any phone, tablet, or mobile browser (Android, iPhone, iPad, etc.) into a low-latency wireless touchpad, macro shortcut deck, numpad, and live system monitor for your Linux machine—with **no mobile app required**.
+Turn any phone, tablet, or mobile browser (Android, iPhone, iPad, etc.) into a low-latency wireless touchpad, macro shortcut deck, numpad, and live system monitor for your computer—with **no mobile app required**.
 
-Built as a single self-contained Python script using Python's standard library HTTP server (`ThreadingHTTPServer`) and Linux kernel `uinput` via `python-evdev`, so it works seamlessly across **X11 and Wayland** compositors (Hyprland, Sway, GNOME, KDE, etc.) on Arch, Debian, Ubuntu, Fedora, and other Linux distributions.
+Built as a self-contained Python server using the standard library `ThreadingHTTPServer` and Linux kernel `uinput` via `python-evdev`, so it works seamlessly across **X11 and Wayland** compositors (Hyprland, Sway, GNOME, KDE, etc.) on Arch, Debian, Ubuntu, Fedora, and other Linux distributions.
+
+## Platform Support
+
+| Role | Platform | Status | Notes |
+| :--- | :--- | :--- | :--- |
+| **Client** | Android, iPhone, iPad, any mobile/desktop browser | **Supported** | Works over local Wi-Fi in Chrome, Safari, Firefox, Brave, etc. |
+| **Host** | Linux (X11 & Wayland) | **Supported** | Uses `/dev/uinput` (`python-evdev`) and `/proc` + `/sys` stats |
+| **Host** | Windows | **Planned / Help Wanted** | See [`CONTRIBUTING.md`](CONTRIBUTING.md) to help port `Injector` & `StatsSampler` |
+| **Host** | macOS | **Planned / Help Wanted** | See [`CONTRIBUTING.md`](CONTRIBUTING.md) to help port `Injector` & `StatsSampler` |
 
 ## Features
 
@@ -85,9 +94,11 @@ chmod +x phone_touchpad.py
 The terminal will print your local URL (for example):
 
 ```text
-Open in your mobile browser: http://192.168.0.9:8123
+Open on iPhone Safari: http://192.168.0.9:8123
 Deck & Numpad route: /deck
 ```
+
+*(Open that printed URL in any mobile browser on Android, iOS, or iPadOS.)*
 
 ### Configuration via Environment Variables
 
@@ -182,6 +193,10 @@ journalctl --user -u phone-touchpad.service -f
     * **firewalld:** `sudo firewall-cmd --add-port=8123/tcp --permanent && sudo firewall-cmd --reload`
 * **Permission denied on `/dev/uinput`:**
   * Confirm your user is in the `uinput` group (`groups`) and `/dev/uinput` has group `uinput` (`ls -l /dev/uinput`).
+
+## Contributing (Windows & macOS Ports)
+
+Want to add host support for **Windows** or **macOS** or improve the UI? Check out [`CONTRIBUTING.md`](CONTRIBUTING.md) for the architecture breakdown, `/ev` event protocol spec, `/stats` telemetry format, and PR checklist.
 
 ## Security Note
 
