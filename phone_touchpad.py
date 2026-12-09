@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local browser touchpad, shortcut deck, numpad, and live stats via evdev."""
+"""Local browser touchpad, keyboard, shortcut deck, numpad, and live stats via evdev."""
 
 from __future__ import annotations
 
@@ -17,9 +17,11 @@ PORT = int(os.environ.get("TOUCHPAD_PORT", "8123"))
 MAX_BODY_BYTES = 16384
 MAX_BATCH = 128
 MAX_DELTA = 2000
+MAX_TEXT_LEN = 256
 
 TAP_HOLD_S = 0.008      # gap between press and release of a click / key tap
 COMBO_HOLD_S = 0.02     # gap between pressing and releasing a key combo
+TYPE_KEY_DELAY_S = 0.006
 WHEEL_NOTCH = 120       # hi-res wheel units per legacy wheel notch
 STATS_INTERVAL_S = 2.0
 THERMAL_BASE = "/sys/class/thermal"
@@ -32,14 +34,68 @@ CPU_ZONE_HINTS = ("cpu", "x86_pkg", "k10temp", "coretemp", "soc")
 KEY_MAP: dict[str, int] = {
     "0": e.KEY_0, "1": e.KEY_1, "2": e.KEY_2, "3": e.KEY_3, "4": e.KEY_4,
     "5": e.KEY_5, "6": e.KEY_6, "7": e.KEY_7, "8": e.KEY_8, "9": e.KEY_9,
-    ".": e.KEY_DOT, "/": e.KEY_SLASH, "-": e.KEY_MINUS, "=": e.KEY_EQUAL,
+    "A": e.KEY_A, "B": e.KEY_B, "C": e.KEY_C, "D": e.KEY_D, "E": e.KEY_E,
+    "F": e.KEY_F, "G": e.KEY_G, "H": e.KEY_H, "I": e.KEY_I, "J": e.KEY_J,
+    "K": e.KEY_K, "L": e.KEY_L, "M": e.KEY_M, "N": e.KEY_N, "O": e.KEY_O,
+    "P": e.KEY_P, "Q": e.KEY_Q, "R": e.KEY_R, "S": e.KEY_S, "T": e.KEY_T,
+    "U": e.KEY_U, "V": e.KEY_V, "W": e.KEY_W, "X": e.KEY_X, "Y": e.KEY_Y,
+    "Z": e.KEY_Z,
+    ".": e.KEY_DOT, ",": e.KEY_COMMA, "/": e.KEY_SLASH, ";": e.KEY_SEMICOLON,
+    "'": e.KEY_APOSTROPHE, "[": e.KEY_LEFTBRACE, "]": e.KEY_RIGHTBRACE,
+    "\\": e.KEY_BACKSLASH, "`": e.KEY_GRAVE,
+    "-": e.KEY_MINUS, "=": e.KEY_EQUAL,
     "ENTER": e.KEY_ENTER, "KPENTER": e.KEY_KPENTER, "BACKSPACE": e.KEY_BACKSPACE,
+    "DELETE": e.KEY_DELETE,
     "ESC": e.KEY_ESC, "SPACE": e.KEY_SPACE, "TAB": e.KEY_TAB,
     "LEFT": e.KEY_LEFT, "RIGHT": e.KEY_RIGHT, "UP": e.KEY_UP, "DOWN": e.KEY_DOWN,
     "LEFTALT": e.KEY_LEFTALT, "LEFTCTRL": e.KEY_LEFTCTRL,
     "LEFTSHIFT": e.KEY_LEFTSHIFT, "LEFTMETA": e.KEY_LEFTMETA,
-    "C": e.KEY_C, "V": e.KEY_V, "Z": e.KEY_Z,
     "PLAYPAUSE": e.KEY_PLAYPAUSE, "VOLUMEDOWN": e.KEY_VOLUMEDOWN, "VOLUMEUP": e.KEY_VOLUMEUP,
+}
+
+# Maps single typed characters to (key_code, needs_shift) for standard US QWERTY.
+CHAR_MAP: dict[str, tuple[int, bool]] = {
+    "a": (e.KEY_A, False), "b": (e.KEY_B, False), "c": (e.KEY_C, False),
+    "d": (e.KEY_D, False), "e": (e.KEY_E, False), "f": (e.KEY_F, False),
+    "g": (e.KEY_G, False), "h": (e.KEY_H, False), "i": (e.KEY_I, False),
+    "j": (e.KEY_J, False), "k": (e.KEY_K, False), "l": (e.KEY_L, False),
+    "m": (e.KEY_M, False), "n": (e.KEY_N, False), "o": (e.KEY_O, False),
+    "p": (e.KEY_P, False), "q": (e.KEY_Q, False), "r": (e.KEY_R, False),
+    "s": (e.KEY_S, False), "t": (e.KEY_T, False), "u": (e.KEY_U, False),
+    "v": (e.KEY_V, False), "w": (e.KEY_W, False), "x": (e.KEY_X, False),
+    "y": (e.KEY_Y, False), "z": (e.KEY_Z, False),
+    "A": (e.KEY_A, True),  "B": (e.KEY_B, True),  "C": (e.KEY_C, True),
+    "D": (e.KEY_D, True),  "E": (e.KEY_E, True),  "F": (e.KEY_F, True),
+    "G": (e.KEY_G, True),  "H": (e.KEY_H, True),  "I": (e.KEY_I, True),
+    "J": (e.KEY_J, True),  "K": (e.KEY_K, True),  "L": (e.KEY_L, True),
+    "M": (e.KEY_M, True),  "N": (e.KEY_N, True),  "O": (e.KEY_O, True),
+    "P": (e.KEY_P, True),  "Q": (e.KEY_Q, True),  "R": (e.KEY_R, True),
+    "S": (e.KEY_S, True),  "T": (e.KEY_T, True),  "U": (e.KEY_U, True),
+    "V": (e.KEY_V, True),  "W": (e.KEY_W, True),  "X": (e.KEY_X, True),
+    "Y": (e.KEY_Y, True),  "Z": (e.KEY_Z, True),
+    "1": (e.KEY_1, False), "2": (e.KEY_2, False), "3": (e.KEY_3, False),
+    "4": (e.KEY_4, False), "5": (e.KEY_5, False), "6": (e.KEY_6, False),
+    "7": (e.KEY_7, False), "8": (e.KEY_8, False), "9": (e.KEY_9, False),
+    "0": (e.KEY_0, False),
+    "!": (e.KEY_1, True),  "@": (e.KEY_2, True),  "#": (e.KEY_3, True),
+    "$": (e.KEY_4, True),  "%": (e.KEY_5, True),  "^": (e.KEY_6, True),
+    "&": (e.KEY_7, True),  "*": (e.KEY_8, True),  "(": (e.KEY_9, True),
+    ")": (e.KEY_0, True),
+    "-": (e.KEY_MINUS, False),      "_": (e.KEY_MINUS, True),
+    "=": (e.KEY_EQUAL, False),      "+": (e.KEY_EQUAL, True),
+    "[": (e.KEY_LEFTBRACE, False),  "{": (e.KEY_LEFTBRACE, True),
+    "]": (e.KEY_RIGHTBRACE, False), "}": (e.KEY_RIGHTBRACE, True),
+    "\\": (e.KEY_BACKSLASH, False), "|": (e.KEY_BACKSLASH, True),
+    ";": (e.KEY_SEMICOLON, False),  ":": (e.KEY_SEMICOLON, True),
+    "'": (e.KEY_APOSTROPHE, False), '"': (e.KEY_APOSTROPHE, True),
+    "`": (e.KEY_GRAVE, False),      "~": (e.KEY_GRAVE, True),
+    ",": (e.KEY_COMMA, False),      "<": (e.KEY_COMMA, True),
+    ".": (e.KEY_DOT, False),        ">": (e.KEY_DOT, True),
+    "/": (e.KEY_SLASH, False),      "?": (e.KEY_SLASH, True),
+    " ": (e.KEY_SPACE, False),
+    "\n": (e.KEY_ENTER, False),
+    "\r": (e.KEY_ENTER, False),
+    "\t": (e.KEY_TAB, False),
 }
 
 # High-resolution wheel gives smooth scrolling on modern libinput stacks.
@@ -51,10 +107,14 @@ _REL_CAPS = [e.REL_X, e.REL_Y, e.REL_WHEEL, e.REL_HWHEEL]
 if HAS_HIRES:
     _REL_CAPS += [HIRES_V, HIRES_H]
 
-# Derived from KEY_MAP so the capability list can never drift out of sync.
+# Derived from KEY_MAP and CHAR_MAP so the capability list can never drift out of sync.
 CAPABILITIES = {
     e.EV_REL: _REL_CAPS,
-    e.EV_KEY: sorted({e.BTN_LEFT, e.BTN_RIGHT, e.BTN_SIDE, e.BTN_EXTRA, *KEY_MAP.values()}),
+    e.EV_KEY: sorted({
+        e.BTN_LEFT, e.BTN_RIGHT, e.BTN_SIDE, e.BTN_EXTRA,
+        *KEY_MAP.values(),
+        *(code for code, _ in CHAR_MAP.values()),
+    }),
 }
 
 WHEEL_AXES = {
@@ -85,6 +145,7 @@ class Injector:
             "nav": self._nav,
             "key": self._key,
             "combo": self._combo,
+            "type": self._type_text,
         }
 
     def apply(self, events: list[dict]) -> None:
@@ -177,6 +238,23 @@ class Injector:
         time.sleep(COMBO_HOLD_S)
         for c in reversed(codes):
             self._release(c)
+
+    def _type_text(self, ev: dict) -> None:
+        text = ev.get("text")
+        if not isinstance(text, str) or not text or len(text) > MAX_TEXT_LEN:
+            raise ValueError("invalid text")
+        for ch in text:
+            mapped = CHAR_MAP.get(ch)
+            if mapped is None:
+                continue
+            code, shifted = mapped
+            if shifted:
+                self._press(e.KEY_LEFTSHIFT)
+            self._tap(code)
+            if shifted:
+                self._release(e.KEY_LEFTSHIFT)
+            if TYPE_KEY_DELAY_S:
+                time.sleep(TYPE_KEY_DELAY_S)
 
 
 # --------------------------------------------------------------------------- #
@@ -711,7 +789,7 @@ DECK_CSS = r"""
     flex: 1; min-height: 0;
     display: grid;
     grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto 1fr;
     gap: 10px;
     padding: 10px;
     overflow-y: auto;
@@ -720,14 +798,25 @@ DECK_CSS = r"""
   @media (orientation: landscape) {
     #workspace {
       grid-template-columns: 1.15fr 1fr;
-      grid-template-rows: 1fr;
+      grid-template-rows: auto 1fr;
     }
+    .kb-panel { grid-column: 1 / -1; }
   }
   .panel {
     background: #171717; border: 1px solid #2a2a2a; border-radius: 14px;
     padding: 10px; display: flex; flex-direction: column; gap: 8px;
   }
   .panel-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #8c8c8c; }
+  .kb-row { display: flex; gap: 8px; align-items: stretch; }
+  #kb-input {
+    flex: 1; min-width: 0;
+    border: 1px solid #3c3c3c; border-radius: 11px;
+    background: #111; color: #f5f5f5;
+    font-family: inherit; font-size: 15px;
+    padding: 10px 12px; outline: none;
+    -webkit-user-select: text; user-select: text;
+  }
+  #kb-input:focus { border-color: #5b9b73; }
   .macro-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -752,11 +841,22 @@ DECK_CSS = r"""
 
 DECK_BODY = r"""
   <header id="top-bar">
-    <strong style="font-size:13px;">Deck &amp; Numpad</strong>
+    <strong style="font-size:13px;">Keyboard, Deck &amp; Numpad</strong>
     <a class="nav-btn" href="/">Back to Touchpad</a>
   </header>
 
   <main id="workspace">
+    <section class="panel kb-panel" aria-label="Keyboard Input">
+      <div class="panel-title">Keyboard Input</div>
+      <div class="kb-row">
+        <input id="kb-input" type="text" autocomplete="off" autocorrect="off"
+               autocapitalize="off" spellcheck="false" placeholder="Type text and tap Send or Enter…">
+        <button id="kb-send" class="key-btn accent" type="button">Send</button>
+        <button class="key-btn" type="button" data-key="BACKSPACE">⌫</button>
+        <button class="key-btn" type="button" data-key="ENTER">↵</button>
+      </div>
+    </section>
+
     <section class="panel" aria-label="Shortcuts">
       <div class="panel-title">Shortcuts</div>
       <div class="macro-grid">
@@ -811,7 +911,24 @@ DECK_JS = r"""
   const REPEAT_DELAY_MS = 350;
   const REPEAT_INTERVAL_MS = 65;
   const workspace = document.getElementById('workspace');
+  const kbInput = document.getElementById('kb-input');
+  const kbSend = document.getElementById('kb-send');
   const active = new Map(); // pointerId -> {delay, repeat}
+
+  function submitTypedText() {
+    const text = kbInput.value;
+    if (!text) return;
+    send({t: 'type', text});
+    kbInput.value = '';
+  }
+
+  kbSend.addEventListener('click', submitTypedText);
+  kbInput.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      submitTypedText();
+    }
+  });
 
   function trigger(btn) {
     const d = btn.dataset;
@@ -836,7 +953,7 @@ DECK_JS = r"""
 
   workspace.addEventListener('pointerdown', ev => {
     const btn = ev.target.closest('button.key-btn');
-    if (!btn || active.has(ev.pointerId)) return;
+    if (!btn || btn.id === 'kb-send' || active.has(ev.pointerId)) return;
     ev.preventDefault();
     try { btn.setPointerCapture(ev.pointerId); } catch (_) {}
 
@@ -874,7 +991,7 @@ def build_page(title: str, css: str, body: str, script: str) -> bytes:
 
 
 PAD_PAGE = build_page("Browser Touchpad", PAD_CSS, PAD_BODY, PAD_JS)
-DECK_PAGE = build_page("Shortcut Deck &amp; Numpad", DECK_CSS, DECK_BODY, DECK_JS)
+DECK_PAGE = build_page("Keyboard, Deck & Numpad", DECK_CSS, DECK_BODY, DECK_JS)
 
 PAGES = {
     "/": PAD_PAGE,
@@ -896,7 +1013,7 @@ class TouchpadServer(ThreadingHTTPServer):
 
 
 class TouchpadHandler(BaseHTTPRequestHandler):
-    server_version = "iPhoneTouchpad/4.0"
+    server_version = "BrowserTouchpad/4.1"
     protocol_version = "HTTP/1.1"       # keep-alive: no TCP handshake per event
     disable_nagle_algorithm = True      # send tiny responses immediately
     timeout = 60                        # reap idle keep-alive connections
@@ -979,14 +1096,14 @@ def main() -> None:
     sampler = StatsSampler()
     sampler.start()
 
-    with UInput(CAPABILITIES, name="iPhone-Touchpad") as ui:
+    with UInput(CAPABILITIES, name="Browser-Touchpad") as ui:
         server = TouchpadServer((HOST, PORT), TouchpadHandler)
         server.injector = Injector(ui)
         server.stats = sampler
 
         shown_host = get_lan_ip() if HOST in ("0.0.0.0", "") else HOST
-        print(f"Open on iPhone Safari: http://{shown_host}:{PORT}")
-        print("Deck & Numpad route: /deck")
+        print(f"Open in mobile browser: http://{shown_host}:{PORT}")
+        print("Keyboard, Deck & Numpad route: /deck")
         try:
             server.serve_forever()
         except KeyboardInterrupt:
