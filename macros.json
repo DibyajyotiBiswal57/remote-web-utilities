@@ -1,0 +1,49 @@
+{
+  "macros": [
+    {
+      "label": "← Back",
+      "type": "nav",
+      "dir": "back"
+    },
+    {
+      "label": "Forward →",
+      "type": "nav",
+      "dir": "fwd"
+    },
+    {
+      "label": "Alt+Tab",
+      "type": "combo",
+      "keys": ["LEFTALT", "TAB"]
+    },
+    {
+      "label": "Undo",
+      "type": "combo",
+      "keys": ["LEFTCTRL", "Z"]
+    },
+    {
+      "label": "Play/Pause",
+      "type": "key",
+      "key": "PLAYPAUSE"
+    },
+    {
+      "label": "Vol -",
+      "type": "key",
+      "key": "VOLUMEDOWN"
+    },
+    {
+      "label": "Vol +",
+      "type": "key",
+      "key": "VOLUMEUP"
+    },
+    {
+      "label": "Mute",
+      "type": "key",
+      "key": "MUTE"
+    },
+    {
+      "label": "Screenshot",
+      "type": "key",
+      "key": "SYSRQ"
+    }
+  ]
+}
