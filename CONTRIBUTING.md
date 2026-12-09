@@ -1,90 +1,87 @@
-# Contributing & Cross-Platform Porting Guide
+# Contributing to `remote-web-utilities`
 
-Thank you for your interest in contributing! Currently, this project runs on **Linux** hosts via kernel `uinput` (`evdev`) and `/proc`/`/sys` telemetry, while the browser-based client works on **any phone, tablet, or mobile browser**.
+Thank you for helping expand `remote-web-utilities`! The browser frontend (touchpad, shortcut deck, numpad, full keyboard, clipboard sync, and file transfer) is completely OS-agnostic. Adding **Windows** or **macOS** support only requires replacing the Linux-specific host backends (`evdev`, `/proc`/`/sys` stats, and `wl-clipboard`/`xclip`) while keeping the HTTP routes and JSON payloads identical.
 
-Contributions to bring host support to **Windows** and **macOS**—as well as UI/UX improvements, custom shortcut layouts, and bug fixes—are very welcome.
+---
 
 ## Architecture Overview
 
-The application is intentionally structured as a single self-contained Python file (`phone_touchpad.py`) divided into four decoupled components:
+The host application (`phone_touchpad.py`) has four decoupled layers:
 
-1. **Input Injector (`Injector`)** — Translates incoming JSON input events into OS-level pointer, wheel, and keyboard actions.
-2. **Telemetry Sampler (`StatsSampler`)** — Periodically samples host CPU %, RAM %, and CPU temperature (°C) in a background daemon thread.
-3. **Web UI (`PAD_PAGE`, `DECK_PAGE`)** — Pure HTML/CSS/JS served to mobile browsers; completely OS-agnostic.
-4. **HTTP Server (`TouchpadServer`, `TouchpadHandler`)** — Standard-library `ThreadingHTTPServer` serving `/` (`/index.html`), `/deck` (`/shortcuts`), `GET /stats`, and `POST /ev`.
+1. **HTTP Server & Embedded Web UI (`TouchpadHandler`):**
+   * `GET /` — Full-screen touchpad, clock, live stats, and wake lock.
+   * `GET /deck` — JSON-driven macro buttons (`macros.json`), numpad, and secondary mini-touchpad.
+   * `GET /keyboard` — Full QWERTY keyboard with latching modifiers (`kd` / `ku`) and `F1`–`F12`.
+   * `GET /transfer` — Two-way clipboard sync and multi-file upload UI.
+   * `GET /stats` — Returns cached JSON system metrics (`cpu_pct`, `ram_pct`, `temp_c`).
+   * `GET /clipboard` & `POST /clipboard` — Reads/writes the host OS clipboard.
+   * `POST /upload` — Streams binary file uploads (`X-Filename` header) into `UPLOAD_DIR`.
+   * `POST /ev` — Receives ordered JSON batches of input events and dispatches them to `Injector`.
+2. **Input Injector (`Injector`):** Currently backed by Linux `evdev.UInput`.
+3. **Stats Sampler (`StatsSampler`):** Background thread polling CPU, RAM, and temperature every 2 seconds.
+4. **Clipboard Helper (`get_clipboard_text` / `set_clipboard_text`):** Wraps host clipboard utilities.
 
-Because the HTTP server and web UI have zero Linux-specific dependencies, porting the host to **Windows** or **macOS** only requires providing platform-specific implementations for **`Injector`** and **`StatsSampler`**.
+---
 
-## Porting Roadmap: Windows & macOS
+## 1. Input Event Contract (`POST /ev`)
 
-### 1. Platform Detection & Optional Imports
+Every `POST /ev` request contains a JSON array of event objects (up to 128 events per batch). Any cross-platform `Injector` implementation must support these event types:
 
-Guard Linux-only imports (`evdev`) behind `sys.platform` so the script starts cleanly on non-Linux systems without failing at import time:
-
-```python
-import sys
-
-if sys.platform.startswith("linux"):
-    # Linux uinput / evdev backend
-elif sys.platform == "darwin":
-    # macOS backend (e.g., Quartz CoreGraphics / pynput)
-elif sys.platform == "win32":
-    # Windows backend (e.g., ctypes SendInput / pynput)
-```
-
-### 2. Event Protocol Contract (`POST /ev`)
-
-Any Windows or macOS `Injector` implementation must accept a batch (`list[dict]`) of events and handle these exact event shapes:
-
-| Event `t` | Fields | Expected Behavior |
+| Event `t` | Payload Fields | Expected Host Action |
 | :--- | :--- | :--- |
-| `"m"` | `dx: int`, `dy: int` | Relative pointer movement in pixels |
-| `"s"` | `dx: int`, `dy: int` | Scroll wheel movement (`120` units = 1 standard wheel notch; support fractional/high-res accumulation if possible) |
-| `"d"` | `b: "l" \| "r"` | Press and hold left or right mouse button |
-| `"u"` | `b: "l" \| "r"` | Release left or right mouse button |
-| `"c"` | `b: "l" \| "r"` | Single click (press + release) of left or right mouse button |
-| `"nav"` | `dir: "back" \| "fwd"` | Browser/system Back and Forward navigation (`BTN_SIDE`/`BTN_EXTRA`, X1/X2 mouse buttons, or OS navigation shortcuts) |
-| `"key"` | `key: str` | Tap a single key from `KEY_MAP` (`0`-`9`, `.`, `/`, `-`, `=`, `ENTER`, `BACKSPACE`, `ESC`, `SPACE`, `TAB`, arrows, media keys) |
-| `"combo"` | `keys: list[str]` | Press modifiers/keys in order (`1..4` keys), hold briefly, and release in reverse order |
+| `"m"` | `dx: int, dy: int` | Move mouse cursor relatively by `(dx, dy)` pixels. |
+| `"s"` | `dx: int, dy: int` | Scroll horizontally (`dx`) and vertically (`dy`) in hi-res units (`120` units = 1 legacy wheel notch). |
+| `"zoom"` | `dy: int` | Zoom gesture: hold `Ctrl` (or `Cmd` on macOS if desired), emit vertical wheel `dy`, then release modifier. |
+| `"c"` | `b: "l" \| "r"` | Click and release left (`"l"`) or right (`"r"`) mouse button. |
+| `"d"` | `b: "l" \| "r"` | Press and hold mouse button (used for tap-and-hold character selection/dragging). |
+| `"u"` | `b: "l" \| "r"` | Release held mouse button. |
+| `"nav"` | `dir: "back" \| "fwd"` | Trigger browser/app Back or Forward (mouse side buttons `BTN_SIDE`/`BTN_EXTRA`, or `Alt+Left`/`Alt+Right` on Windows, `Cmd+[`/`Cmd+]` on macOS). |
+| `"key"` | `key: str` | Tap and release a single key from `KEY_MAP` (e.g., `"ENTER"`, `"F5"`, `"PLAYPAUSE"`, `"A"`). |
+| `"kd"` | `key: str` | Press and hold a key (used by latching modifiers on `/keyboard`). |
+| `"ku"` | `key: str` | Release a held key. |
+| `"combo"` | `keys: list[str]` | Press keys in order (up to 4), hold briefly (~20 ms), and release in reverse order. |
 
-#### Platform Implementation Notes
-* **Windows (`win32`):**
-  * Native `ctypes` calls to `user32.SendInput` (`MOUSEINPUT`, `KEYBDINPUT`) require zero third-party dependencies and handle relative movement, `WHEEL_DELTA` (`120`), `XBUTTON1`/`XBUTTON2`, and key scan codes cleanly.
-  * Alternatively, `pynput` can serve as a quick cross-platform fallback.
-* **macOS (`darwin`):**
-  * Native `Quartz` (`CGEventCreateMouseEvent`, `CGEventCreateScrollWheelEvent`, `CGEventCreateKeyboardEvent`) or `pynput` can inject input.
-  * Document that macOS users must grant **Accessibility** permission (`System Settings → Privacy & Security → Accessibility`) to their terminal or Python binary.
+---
 
-### 3. Telemetry Contract (`GET /stats`)
+## 2. Other Endpoint Contracts
 
-`StatsSampler.snapshot()` returns a UTF-8 JSON object with the following keys:
-
+### System Stats (`GET /stats`)
+Must return HTTP `200` with JSON (use `null` for unavailable sensors):
 ```json
 {
-  "cpu_pct": 14,
-  "ram_pct": 48,
-  "temp_c": 52.5
+  "cpu_pct": 24,
+  "ram_pct": 58,
+  "temp_c": 49.5
 }
 ```
 
-* All values are optional and should gracefully return `null` (`None` in Python) if unavailable on the target OS—the web UI automatically displays `--%` or `Temp N/A`.
-* **Windows / macOS options:**
-  * Use `psutil` (`psutil.cpu_percent()`, `psutil.virtual_memory().percent`) when installed, or native OS APIs (`GetSystemTimes` / `GlobalMemoryStatusEx` on Windows; `sysctl` / `vm_stat` on macOS) so the script can still run with minimal dependencies.
+### Two-Way Clipboard (`GET /clipboard` & `POST /clipboard`)
+* **`GET /clipboard`:** Returns `{"ok": true, "text": "<clipboard contents>", "message": ""}` (or `{"ok": false, "text": "", "message": "<reason>"}`).
+* **`POST /clipboard`:** Receives `{"text": "<new text>"}` and sets the host OS clipboard, returning `{"ok": true, "message": "Copied to host clipboard."}`.
 
-### 4. Auto-Start & Setup Documentation
+### File Upload (`POST /upload`)
+* Receives raw binary request body with `X-Filename` (URL-encoded filename) and saves it into `TOUCHPAD_UPLOAD_DIR` without overwriting existing files, returning `{"ok": true, "path": "<saved path>"}`.
 
-If you add support for Windows or macOS, please also include brief setup instructions in `README.md` for:
-* Installing any required dependencies
-* OS permissions (such as macOS Accessibility or Windows Firewall prompts)
-* Optional background startup (e.g., Windows Task Scheduler / Startup folder or macOS `launchd` plist)
+---
 
-## Pull Request Guidelines
+## 3. Porting Guidelines by Platform
 
-1. **Keep the single-file ergonomics intact** (or keep external dependencies optional) so users can still run the server with minimal setup.
-2. **Preserve the `/ev` and `/stats` JSON contracts** so existing mobile bookmarks and UI features work identically across all host operating systems.
-3. **Test core gestures** before submitting:
-   * 1-finger move and single-tap click
-   * Tap, then tap-and-hold drag (character selection / window dragging)
-   * 2-finger scroll, 2-finger right-click tap, and 2-finger swipe Back/Forward
-   * `/deck` shortcuts, key combos, and press-and-hold numpad auto-repeat
-4. Clearly note which OS, Python version, and desktop environment/compositor you tested on in your pull request description.
+### Windows Porting Notes
+* **Input Injection:** Use `ctypes` with the Win32 `SendInput` API (`INPUT_MOUSE` with `MOUSEEVENTF_MOVE`, `MOUSEEVENTF_WHEEL`, `MOUSEEVENTF_HWHEEL`, `MOUSEEVENTF_XDOWN`/`XUP` for Back/Forward; `INPUT_KEYBOARD` with virtual-key codes / scan codes), or `pynput` as a quick prototype.
+* **Clipboard:** Use Win32 clipboard APIs (`ctypes.windll.user32` `OpenClipboard` / `GetClipboardData` / `SetClipboardData`) or PowerShell (`Get-Clipboard` / `Set-Clipboard`).
+* **System Stats:** Use `psutil` (`psutil.cpu_percent()`, `psutil.virtual_memory().percent`) or Win32 `GetSystemTimes` and `GlobalMemoryStatusEx`.
+* **Networking:** Ensure Windows Defender Firewall allows inbound TCP on port `8123` for Private networks.
+
+### macOS Porting Notes
+* **Input Injection:** Use `Quartz.CoreGraphics` (`CGEventCreateMouseEvent`, `CGEventCreateScrollWheelEvent`, `CGEventCreateKeyboardEvent`, `CGEventPost`) via `pyobjc-framework-Quartz`, or `pynput`.
+* **Permissions:** Document that macOS users must grant **Accessibility** permissions (*System Settings → Privacy & Security → Accessibility*) to the terminal or Python binary running the server.
+* **Clipboard:** Wrap `pbpaste` and `pbcopy` via `subprocess`.
+* **System Stats:** Use `psutil` or `sysctl` / `vm_stat` / `iostat`.
+
+---
+
+## Submitting a Pull Request
+
+1. Keep the browser UI routes (`/`, `/deck`, `/keyboard`, `/transfer`) and JSON schemas backward-compatible so all mobile clients work identically across host OSes.
+2. Abstract platform-specific backends cleanly (for example, `backends/linux_evdev.py`, `backends/windows_win32.py`, `backends/macos_quartz.py`) with automatic OS detection in `phone_touchpad.py`.
+3. Test cursor movement, two-finger scroll, pinch-to-zoom, latching modifiers on `/keyboard`, clipboard sync, and file upload from a mobile browser before opening a PR.
