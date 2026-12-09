@@ -193,12 +193,12 @@ Want to add native **Windows** or **macOS** support, or improve the web UI? Chec
 
 If you find `remote-web-utilities` useful, please consider giving the repository a ⭐ [**star on GitHub**](https://github.com/DibyajyotiBiswal57/remote-web-utilities) to help others discover it!
 
-### Star History
+## Star History
 
-<a href="https://www.star-history.com/#DibyajyotiBiswal57/remote-web-utilities&Date">
+<a href="https://www.star-history.com/?repos=DibyajyotiBiswal57%2Fremote-web-utilities&type=timeline&releases=&legend=bottom-right">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=DibyajyotiBiswal57/remote-web-utilities&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=DibyajyotiBiswal57/remote-web-utilities&type=Date" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=DibyajyotiBiswal57/remote-web-utilities&type=Date" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=DibyajyotiBiswal57/remote-web-utilities&type=date&theme=dark&legend=bottom-right" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=DibyajyotiBiswal57/remote-web-utilities&type=date&legend=bottom-right" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=DibyajyotiBiswal57/remote-web-utilities&type=date&legend=bottom-right" />
  </picture>
 </a>
