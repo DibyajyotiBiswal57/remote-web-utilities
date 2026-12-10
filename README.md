@@ -11,9 +11,10 @@ Turn any phone, tablet, or mobile browser (Android, iPhone, iPad, etc.) into a l
   * **2-finger tap:** Right-click.
   * **2-finger pinch:** Smooth zoom in/out (`Ctrl` + high-res scroll).
   * **2-finger horizontal swipe:** Browser/app Back and Forward (`BTN_SIDE` / `BTN_EXTRA`).
+  * **Low-latency input pipeline:** Pointer movement and scrolling are queued, coalesced, and sent in small batches (2 ms target) to reduce request overhead while preserving event order.
   * **Live Host Telemetry & Wake Lock:** Displays live CPU %, RAM %, CPU temperature, clock, and keeps the mobile screen awake.
 * **Shortcut Deck, Numpad & Quick Touchpad (`/deck`):**
-  * **JSON-Configurable Macros (`macros.json`):** Add, edit, or remove macro buttons without touching Python code.
+  * **JSON-Configurable Macros (`~/.config/remote-web-utilities/macros.json`):** Add, edit, or remove macro buttons without touching Python code. The configuration is stored outside the repository so it survives project updates and script replacement.
   * **Built-in Numpad:** Dedicated numeric keypad with auto-repeat on held keys.
   * **Secondary Quick Touchpad:** Embedded touchpad right below the macro grid for quick pointer adjustments without switching pages.
 * **Dedicated Full Keyboard (`/keyboard`):**
@@ -88,14 +89,31 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 | :--- | :--- | :--- |
 | `TOUCHPAD_HOST` | `0.0.0.0` | Interface address to bind to (`0.0.0.0` listens on all LAN interfaces) |
 | `TOUCHPAD_PORT` | `8123` | TCP port for the web server |
-| `TOUCHPAD_MACROS` | `./macros.json` | Path to the custom macro buttons JSON file |
-| `TOUCHPAD_UPLOAD_DIR` | `~/Downloads/remote-web-utilities` | Destination folder for uploaded files |
+| `TOUCHPAD_USER` | `touchpad` | HTTP Basic Authentication username |
+| `TOUCHPAD_PASSWORD` | *(unset)* | Optional password override. Must be at least 8 characters. If unset, the server prompts you to create a password on first interactive run and reuses the saved password on later runs. |
+| `TOUCHPAD_AUTH_FILE` | `~/.config/remote-web-utilities/auth.json` | Path to the saved password-hash configuration |
+
+The macro file and saved authentication data are stored in `~/.config/remote-web-utilities/` by default. The macro file is `macros.json`; the password file is `auth.json`. The application stores a salted PBKDF2-HMAC-SHA256 password hash, not the plaintext password. The config directory is restricted to mode `700`, and its files to mode `600` where supported by the host filesystem.
+
+---
+
+## Login Password
+
+On the first interactive start, the server asks you to choose and confirm a password (minimum 8 characters). It saves a salted PBKDF2-HMAC-SHA256 hash in `~/.config/remote-web-utilities/auth.json`, so you do not need to create a new password every time the server starts. The plaintext password is not written to disk.
+
+For performance, the server performs the expensive password-hash verification when a valid login is first presented, then caches a one-way digest in memory for subsequent authenticated input requests. This avoids repeating the expensive password derivation for every pointer movement or key event. Restarting the server clears this in-memory cache; the saved password remains available.
+
+To use an environment-provided password instead, set `TOUCHPAD_PASSWORD` (at least 8 characters). To change the saved password, remove `~/.config/remote-web-utilities/auth.json` and start the server interactively to choose a new one. You can place the file elsewhere with `TOUCHPAD_AUTH_FILE`.
+
+> **Security note:** The web interface uses HTTP Basic Authentication over your local network. Use it only on a trusted network and do not expose the server port directly to the public internet.
 
 ---
 
 ## Customizing Macros (`macros.json`)
 
-On first run, `phone_touchpad.py` reads `macros.json` (or creates it automatically if missing). Edit `macros.json` and tap **Reload JSON** on `/deck` to apply changes immediately without restarting the server.
+On first run, `phone_touchpad.py` reads `~/.config/remote-web-utilities/macros.json` (or creates it automatically with the default macros if it is missing). Create the directory and edit that file to customize the macro buttons. Tap **Reload JSON** on `/deck` to apply changes immediately without restarting the server.
+
+**Migration:** If an older version left `macros.json` beside `phone_touchpad.py`, the application automatically imports that file into the new config location the first time it starts and the new config file does not already exist. The original file is left untouched. Once migrated, edit the file in `~/.config/remote-web-utilities/` rather than the repository copy.
 
 ```json
 {
