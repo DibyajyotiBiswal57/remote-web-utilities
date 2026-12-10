@@ -15,16 +15,21 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+
 from evdev import UInput, ecodes as e
 
 HOST = os.environ.get("TOUCHPAD_HOST", "0.0.0.0")
 PORT = int(os.environ.get("TOUCHPAD_PORT", "8123"))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-MACROS_PATH = os.environ.get("TOUCHPAD_MACROS", os.path.join(BASE_DIR, "macros.json"))
+CONFIG_DIR = os.path.join(os.path.expanduser("~"), ".config", "remote-web-utilities")
+MACROS_PATH = os.environ.get(
+    "TOUCHPAD_MACROS", os.path.join(CONFIG_DIR, "macros.json")
+)
 UPLOAD_DIR = os.environ.get(
     "TOUCHPAD_UPLOAD_DIR",
     os.path.join(os.path.expanduser("~"), "Downloads", "remote-web-utilities"),
 )
+
 
 MAX_BODY_BYTES = 16384
 MAX_UPLOAD_BYTES = 500 * 1024 * 1024  # 500 MB max file transfer
