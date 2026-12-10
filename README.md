@@ -116,19 +116,86 @@ On first run, `phone_touchpad.py` reads `~/.config/remote-web-utilities/macros.j
 **Migration:** If an older version left `macros.json` beside `phone_touchpad.py`, the application automatically imports that file into the new config location the first time it starts and the new config file does not already exist. The original file is left untouched. Once migrated, edit the file in `~/.config/remote-web-utilities/` rather than the repository copy.
 
 ```json
-{
-  "macros": [
-    { "label": "← Back", "type": "nav", "dir": "back" },
-    { "label": "Forward →", "type": "nav", "dir": "fwd" },
-    { "label": "Alt+Tab", "type": "combo", "keys": ["LEFTALT", "TAB"] },
-    { "label": "Undo", "type": "combo", "keys": ["LEFTCTRL", "Z"] },
-    { "label": "Play/Pause", "type": "key", "key": "PLAYPAUSE" },
-    { "label": "Vol -", "type": "key", "key": "VOLUMEDOWN" },
-    { "label": "Vol +", "type": "key", "key": "VOLUMEUP" },
-    { "label": "Mute", "type": "key", "key": "MUTE" },
-    { "label": "Screenshot", "type": "key", "key": "SYSRQ" }
-  ]
-}
+[
+  {
+    "label": "← Back",
+    "action": "nav",
+    "dir": "back"
+  },
+  {
+    "label": "Forward →",
+    "action": "nav",
+    "dir": "fwd"
+  },
+  {
+    "label": "Alt + Tab",
+    "action": "combo",
+    "keys": [
+      "LEFTALT",
+      "TAB"
+    ]
+  },
+  {
+    "label": "Copy",
+    "action": "combo",
+    "keys": [
+      "LEFTCTRL",
+      "C"
+    ]
+  },
+  {
+    "label": "Paste",
+    "action": "combo",
+    "keys": [
+      "LEFTCTRL",
+      "V"
+    ]
+  },
+  {
+    "label": "Undo",
+    "action": "combo",
+    "keys": [
+      "LEFTCTRL",
+      "Z"
+    ]
+  },
+  {
+    "label": "Redo",
+    "action": "combo",
+    "keys": [
+      "LEFTCTRL",
+      "Y"
+    ]
+  },
+  {
+    "label": "Select all",
+    "action": "combo",
+    "keys": [
+      "LEFTCTRL",
+      "A"
+    ]
+  },
+  {
+    "label": "Play / Pause",
+    "action": "key",
+    "key": "PLAYPAUSE"
+  },
+  {
+    "label": "Volume −",
+    "action": "key",
+    "key": "VOLUMEDOWN"
+  },
+  {
+    "label": "Volume +",
+    "action": "key",
+    "key": "VOLUMEUP"
+  },
+  {
+    "label": "Mute",
+    "action": "key",
+    "key": "MUTE"
+  }
+]
 ```
 
 Supported entry types:
