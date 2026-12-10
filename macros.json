@@ -16,6 +16,16 @@
       "keys": ["LEFTALT", "TAB"]
     },
     {
+      "label": "Copy",
+      "type": "combo",
+      "keys": ["LEFTCTRL", "C"]
+    },
+    {
+      "label": "Paste",
+      "type": "combo",
+      "keys": ["LEFTCTRL", "V"]
+    },
+    {
       "label": "Undo",
       "type": "combo",
       "keys": ["LEFTCTRL", "Z"]
